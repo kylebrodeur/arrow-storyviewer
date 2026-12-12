@@ -1,0 +1,58 @@
+/*
+ * The story viewer's public CSS.
+ *
+ * Every class here is prefixed `sv-` so the viewer never collides with
+ * a host project's own styles, and nothing here carries a consumer's
+ * visual language: a project restyles by overriding these rules or by
+ * shipping its own stylesheet alongside.
+ */
+
+.sv-presentation {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sv-presentation-component {
+  align-items: center;
+  justify-content: center;
+}
+
+.sv-presentation-fixed-pane {
+  flex: none;
+}
+
+.sv-presentation-fill {
+  flex: 1 1 auto;
+}
+
+.sv-story-stage {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+}
+
+.sv-resize-handle {
+  flex: none;
+  width: 6px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.sv-canvas-resize-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
+
+.sv-canvas-diagnostic {
+  margin: 24px;
+  padding: 16px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 14px;
+}

@@ -1,0 +1,51 @@
+{
+  "name": "arrow-storyviewer",
+  "version": "1.0.0",
+  "private": false,
+  "type": "module",
+  "description": "The generic Arrow StoryViewer: story discovery, canonical routes, responsive canvas, consumer chrome slots, and lifecycle.",
+  "license": "MIT",
+  "keywords": [
+    "arrow-js",
+    "arrowjs",
+    "components",
+    "stories",
+    "storybook",
+    "story-viewer"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./viewer": "./src/viewer/index.ts",
+    "./shell": "./src/shell/index.ts"
+  },
+  "files": [
+    "LICENSE",
+    "src/",
+    "README.md"
+  ],
+  "scripts": {
+    "check": "pnpm typecheck && pnpm check:guard && pnpm test",
+    "typecheck": "tsc --noEmit",
+    "check:guard": "node node_modules/arrow-guard/guard/cli.mjs src",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@arrow-js/core": "1.0.6",
+    "arrow-components": ">=1.1.0",
+    "arrow-router": ">=1.0.0"
+  },
+  "devDependencies": {
+    "@arrow-js/core": "1.0.6",
+    "@types/node": "22.15.30",
+    "arrow-components": "file:../arrow-components",
+    "arrow-guard": "github:kylebrodeur/arrow-guard#v1.0.2",
+    "arrow-router": "file:../arrow-router",
+    "happy-dom": "^20.0.0",
+    "typescript": "5.9.3",
+    "vitest": "4.1.7"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.15.0"
+}

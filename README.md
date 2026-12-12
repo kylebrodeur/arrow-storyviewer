@@ -1,0 +1,41 @@
+# arrow-storyviewer
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+The generic Arrow StoryViewer: story discovery, canonical routes, a responsive canvas, consumer chrome slots, and lifecycle.
+
+It reviews components and views. It is not an execution sandbox. Arrow's actual sandbox is the upstream `@arrow-js/sandbox` QuickJS/WASM runtime for user-authored code outside the host window realm.
+
+## Install
+
+```sh
+npm install arrow-storyviewer
+```
+
+## What is in it
+
+| Import | What it is |
+|---|---|
+| `discoverStories(sources)` | Loads story modules with failure isolation and duplicate id detection. |
+| `ownStoryHandle`, `mountArrowStory` | Mount a story and own its handle: dispose once, update after dispose is a no-op. |
+| `resolveStoryRoute`, `hrefForStory`, `storyForId` | Canonical story URLs and validated `?variant`/`?fixture` selections. |
+| `presentationFor`, `mountStoryCanvas` | The canvas: replace-first mounting, presentation defaults, resize mechanics. |
+| `startStoryViewer(options)` | The StoryViewer shell: story replacement, disposal cascade, and consumer render seams. |
+| `createChromeLifecycle`, `bindHorizontalResize` | Chrome lifecycle and drag resizing with cleanup bound to it. |
+| `createLayoutController`, `WIDTH_PRESETS`, `fallbackStorage` | Shared canvas width state with per-viewer persistence. |
+
+`src/story-viewer.css` is the package stylesheet. Every class is prefixed `sv-`, so it does not collide with host styles and carries no consumer's visual language.
+
+The story contract (`StoryModule`, `StoryContext`, `StoryHandle`, `StoryDescriptor`) is declared once in `arrow-components` and re-exported here. There is no second story shape.
+
+## The consumer owns its presentation
+
+A consumer supplies its own catalog, details, and reference render slots. `formatLink` maps canonical story URLs into the host document, and `routes` resolves them back. The package owns story replacement and lifecycle, not the consumer's product content or visual identity.
+
+## Why discovery isolates failures
+
+A story that cannot load or does not satisfy the story contract becomes a diagnostic, and valid stories survive. A story that throws in the canvas becomes an inline diagnostic rather than taking down the catalog.
+
+## Licence
+
+MIT.
