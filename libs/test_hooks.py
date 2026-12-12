@@ -1,5 +1,5 @@
 # Vendored from the shared library (libs/test_hooks.py) by `arrow libs sync`:
-# family repo: arrow-sandbox, md5 5c0c30f9faa123b96dca70a4bb6a579e. Canonical source of truth; report
+# family repo: arrow-storyviewer, md5 5c0c30f9faa123b96dca70a4bb6a579e. Canonical source of truth; report
 # fixes there, not here.
 """The seam's own tests.
 

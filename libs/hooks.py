@@ -1,5 +1,5 @@
 # Vendored from the shared library (libs/hooks.py) by `arrow libs sync`:
-# family repo: arrow-sandbox, md5 73218e1c67cd1b2cc6994a2148b7d05c. Canonical source of truth; report
+# family repo: arrow-storyviewer, md5 73218e1c67cd1b2cc6994a2148b7d05c. Canonical source of truth; report
 # fixes there, not here.
 """Lifecycle hooks: the family's extension seam.
 
