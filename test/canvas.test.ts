@@ -388,6 +388,54 @@ describe("fixed-pane viewport", () => {
     expect(container.querySelector("iframe.sv-viewport")).toBeNull();
   });
 
+  it("moves a component into a real selected viewport and back to fill without overlap", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const controller = layout(640);
+    let mounts = 0;
+    let disposes = 0;
+    const mounted = mountStoryCanvas(container, story({ id: "c", title: "C", kind: "component" }, (): StoryHandle => {
+      mounts += 1;
+      return { update: () => undefined, dispose: () => { disposes += 1; } };
+    }), {}, controller);
+    expect(mounts).toBe(1);
+    expect(container.querySelector("iframe")).toBeNull();
+    expect(container.querySelector("section")?.style.width).toBe("100%");
+
+    controller.setCanvasWidth(640);
+    const frame = container.querySelector<HTMLIFrameElement>("iframe.sv-viewport");
+    expect(frame?.getAttribute("width")).toBe("640");
+    loadViewport(container);
+    expect(mounts).toBe(2);
+    expect(disposes).toBe(1);
+    controller.setCanvasHeight(400);
+    expect(frame?.getAttribute("height")).toBe("400");
+    expect(mounts).toBe(2);
+
+    controller.fillCanvasWidth();
+    controller.fillCanvasHeight();
+    expect(container.querySelector("iframe")).toBeNull();
+    expect(container.querySelector("[data-story-stage]")?.ownerDocument).toBe(document);
+    expect(mounts).toBe(3);
+    expect(disposes).toBe(2);
+    mounted.disposeMechanics();
+    controller.dispose();
+  });
+
+  it("uses a fluid-width real viewport when a fill view selects a height", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const controller = layout();
+    const mounted = mountStoryCanvas(container, story({ id: "f", title: "F", kind: "view", presentation: "fill" }), {}, controller);
+    expect(container.querySelector("iframe")).toBeNull();
+    controller.setCanvasHeight(400);
+    const frame = container.querySelector<HTMLIFrameElement>("iframe.sv-viewport");
+    expect(frame?.style.width).toBe("100%");
+    expect(frame?.getAttribute("height")).toBe("400");
+    mounted.disposeMechanics();
+    controller.dispose();
+  });
+
   it("keeps component and fill presentations on the plain host document", () => {
     for (const descriptor of [
       { id: "c", title: "C", kind: "component" },

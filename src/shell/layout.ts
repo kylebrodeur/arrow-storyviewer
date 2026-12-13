@@ -12,15 +12,24 @@ export const WIDTH_PRESETS = [280, 360, 480, 640, 800] as const;
 const MIN_CANVAS_WIDTH = 240;
 const MAX_CANVAS_WIDTH = 1600;
 const DEFAULT_CANVAS_WIDTH = 480;
+const MIN_CANVAS_HEIGHT = 240;
+const MAX_CANVAS_HEIGHT = 1600;
+const DEFAULT_CANVAS_HEIGHT = 600;
 
 export interface LayoutSnapshot {
   canvasWidth: number;
+  canvasHeight: number;
+  widthFixed: boolean;
+  heightFixed: boolean;
 }
 
 export interface LayoutController {
   snapshot(): LayoutSnapshot;
   subscribe(listener: (snapshot: LayoutSnapshot) => void): () => void;
   setCanvasWidth(width: number): void;
+  setCanvasHeight(height: number): void;
+  fillCanvasWidth(): void;
+  fillCanvasHeight(): void;
   applyPreferredCanvasWidth(width: number): void;
   dispose(): void;
 }
@@ -35,6 +44,13 @@ function clampWidth(width: number): number {
   return Math.min(
     MAX_CANVAS_WIDTH,
     Math.max(MIN_CANVAS_WIDTH, Math.round(width)),
+  );
+}
+
+function clampHeight(height: number): number {
+  return Math.min(
+    MAX_CANVAS_HEIGHT,
+    Math.max(MIN_CANVAS_HEIGHT, Math.round(height)),
   );
 }
 
@@ -110,23 +126,25 @@ export function createLayoutController(
   );
   let userAdjusted =
     readStoredWidth(storage, options.storageKey) !== undefined;
+  let canvasHeight = DEFAULT_CANVAS_HEIGHT;
+  let widthFixed = false;
+  let heightFixed = false;
   let disposed = false;
   const listeners = new Set<(snapshot: LayoutSnapshot) => void>();
 
+  const snapshot = (): LayoutSnapshot => ({ canvasWidth, canvasHeight, widthFixed, heightFixed });
   const publish = (): void => {
     try {
       storage.setItem(options.storageKey, JSON.stringify({ canvasWidth }));
     } catch {
       // In-memory state remains authoritative when storage is unavailable.
     }
-    const snapshot: LayoutSnapshot = { canvasWidth };
-    for (const listener of listeners) listener(snapshot);
+    const current = snapshot();
+    for (const listener of listeners) listener(current);
   };
 
   return {
-    snapshot(): LayoutSnapshot {
-      return { canvasWidth };
-    },
+    snapshot,
     subscribe(listener: (snapshot: LayoutSnapshot) => void): () => void {
       listeners.add(listener);
       return () => {
@@ -137,6 +155,23 @@ export function createLayoutController(
       if (disposed) return;
       userAdjusted = true;
       canvasWidth = clampWidth(width);
+      widthFixed = true;
+      publish();
+    },
+    setCanvasHeight(height: number): void {
+      if (disposed) return;
+      canvasHeight = clampHeight(height);
+      heightFixed = true;
+      publish();
+    },
+    fillCanvasWidth(): void {
+      if (disposed) return;
+      widthFixed = false;
+      publish();
+    },
+    fillCanvasHeight(): void {
+      if (disposed) return;
+      heightFixed = false;
       publish();
     },
     applyPreferredCanvasWidth(width: number): void {

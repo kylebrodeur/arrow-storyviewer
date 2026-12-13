@@ -65,23 +65,40 @@ function renderDiagnostic(stage: HTMLElement, error: unknown): void {
  * document cannot provide a truthful viewport, so mounting fails explicitly
  * rather than pretending an outer-document div is one.
  */
-function mountFixedPaneStage(wrapper: HTMLElement, width: number): {
+function mountViewportStage(wrapper: HTMLElement, width: number, height: number | undefined): {
   frame: HTMLIFrameElement;
-  setWidth(width: number): void;
+  setSize(width: number | undefined, height: number | undefined): void;
   remove(): void;
 } {
   const frame = document.createElement("iframe");
   frame.className = "sv-viewport";
   frame.dataset.storyViewport = "";
   frame.setAttribute("width", String(width));
-  frame.setAttribute("height", "100%");
+  frame.setAttribute("height", String(height ?? 0));
+  frame.style.width = "100%";
+  frame.style.height = height === undefined ? "100%" : `${height}px`;
   frame.setAttribute("title", "Story viewport");
   frame.setAttribute("scrolling", "no");
   frame.setAttribute("srcdoc", "<!doctype html><html><head><base href=\"/\"></head><body><div data-story-stage class=\"sv-story-stage\"></div></body></html>");
   wrapper.append(frame);
   return {
     frame,
-    setWidth: (nextWidth) => frame.setAttribute("width", String(nextWidth)),
+    setSize: (nextWidth, nextHeight) => {
+      if (nextWidth === undefined) {
+        frame.style.width = "100%";
+        frame.removeAttribute("width");
+      } else {
+        frame.style.width = `${nextWidth}px`;
+        frame.setAttribute("width", String(nextWidth));
+      }
+      if (nextHeight === undefined) {
+        frame.style.height = "100%";
+        frame.removeAttribute("height");
+      } else {
+        frame.style.height = `${nextHeight}px`;
+        frame.setAttribute("height", String(nextHeight));
+      }
+    },
     remove: () => frame.remove(),
   };
 }
@@ -108,43 +125,91 @@ export function mountStoryCanvas(
   const wrapper = document.createElement("section");
   wrapper.dataset.storyViewerPresentation = presentation;
   wrapper.className = `sv-presentation sv-presentation-${presentation}`;
-  if (presentation === "fixed-pane") {
-    wrapper.style.width = `${layout.snapshot().canvasWidth}px`;
-  }
+  const initial = layout.snapshot();
+  const fixedPane = presentation === "fixed-pane";
+  const usesViewport = () => {
+    const current = layout.snapshot();
+    return fixedPane || current.widthFixed || current.heightFixed;
+  };
+  const applyGeometry = (widthFixed = initial.widthFixed, heightFixed = initial.heightFixed): void => {
+    const current = layout.snapshot();
+    const selectedWidth = fixedPane || widthFixed;
+    wrapper.style.width = selectedWidth ? `${current.canvasWidth}px` : "100%";
+    wrapper.style.height = heightFixed ? `${current.canvasHeight}px` : "100%";
+  };
+  applyGeometry();
 
   const lifecycle = createChromeLifecycle();
   try {
     let stage: HTMLElement | undefined;
-    let setWidth: ((width: number) => void) | undefined;
+    let setSize: ((width: number | undefined, height: number | undefined) => void) | undefined;
     let removeStage: (() => void) | undefined;
     let mountReady: (() => void) | undefined;
-    if (presentation === "fixed-pane") {
-      container.append(wrapper);
-      const viewport = mountFixedPaneStage(wrapper, layout.snapshot().canvasWidth);
-      setWidth = viewport.setWidth;
+    let frameLoad: (() => void) | undefined;
+    let storyHandle: StoryHandle | undefined;
+    let disposed = false;
+    let latestContext = context;
+    let viewportMounted = false;
+    const mountViewport = (): void => {
+      const current = layout.snapshot();
+      const viewport = mountViewportStage(
+        wrapper,
+        current.canvasWidth,
+        current.heightFixed ? current.canvasHeight : undefined,
+      );
+      setSize = viewport.setSize;
       removeStage = viewport.remove;
       lifecycle.own(viewport.remove);
       mountReady = () => {
         const doc = viewport.frame.contentDocument;
         const readyStage = doc?.querySelector<HTMLElement>("[data-story-stage]");
         if (!doc?.body || !readyStage) return;
-        const base = doc.createElement("base");
-        base.href = document.baseURI;
-        doc.head.replaceChildren(base);
         stage = readyStage;
       };
+      viewportMounted = true;
+    };
+    if (usesViewport()) {
+      container.append(wrapper);
+      mountViewport();
     } else {
       stage = document.createElement("div");
       stage.dataset.storyStage = "";
       stage.className = "sv-story-stage";
       wrapper.append(stage);
+      container.append(wrapper);
     }
 
-    if (presentation === "fixed-pane") {
-      lifecycle.own(layout.subscribe(({ canvasWidth }) => {
-        wrapper.style.width = `${canvasWidth}px`;
-        setWidth?.(canvasWidth);
-      }));
+    lifecycle.own(layout.subscribe(({ canvasWidth, canvasHeight, widthFixed, heightFixed }) => {
+      const nextUsesViewport = usesViewport();
+      applyGeometry(widthFixed, heightFixed);
+      if (nextUsesViewport && !viewportMounted) {
+        storyHandle?.dispose();
+        storyHandle = undefined;
+        delete wrapper.dataset.storyReady;
+        stage = undefined;
+        wrapper.replaceChildren();
+        mountViewport();
+        frameLoad?.();
+      } else if (!nextUsesViewport && viewportMounted) {
+        storyHandle?.dispose();
+        storyHandle = undefined;
+        delete wrapper.dataset.storyReady;
+        removeStage?.();
+        removeStage = undefined;
+        setSize = undefined;
+        mountReady = undefined;
+        viewportMounted = false;
+        stage = document.createElement("div");
+        stage.dataset.storyStage = "";
+        stage.className = "sv-story-stage";
+        wrapper.append(stage);
+        storyHandle = mountStory();
+        wrapper.dataset.storyReady = "true";
+      } else if (nextUsesViewport) {
+        setSize?.(fixedPane || widthFixed ? canvasWidth : undefined, heightFixed ? canvasHeight : undefined);
+      }
+    }));
+    if (fixedPane) {
       const resize = document.createElement("div");
       resize.dataset.storyViewerResize = "canvas";
       resize.className = "sv-resize-handle sv-canvas-resize-handle";
@@ -157,30 +222,22 @@ export function mountStoryCanvas(
       });
       wrapper.append(resize);
     }
-    if (presentation !== "fixed-pane") container.append(wrapper);
 
-    let storyHandle: StoryHandle | undefined;
-    let disposed = false;
-    let latestContext = context;
     const mountStory = (): StoryHandle => {
       if (!stage) throw new Error("StoryViewer story stage is not ready");
       if (stage.ownerDocument !== document) prepareViewport?.(stage.ownerDocument);
       return mountArrowStory({ root: stage, story, context: latestContext });
     };
-    if (presentation === "fixed-pane") {
-      const ready = mountReady;
-      if (!ready) throw new Error("StoryViewer viewport readiness is not wired");
-      mountReady = () => {
-        ready();
-        if (disposed || storyHandle || !stage) return;
-        if (stage.ownerDocument !== document) prepareViewport?.(stage.ownerDocument);
-        storyHandle = mountArrowStory({ root: stage, story, context: latestContext });
-        wrapper.dataset.storyReady = "true";
-      };
-      // The frame owns the document; the lifecycle owns the late-mount guard.
+    frameLoad = () => {
+      mountReady?.();
+      if (disposed || storyHandle || !stage) return;
+      storyHandle = mountStory();
+      wrapper.dataset.storyReady = "true";
+    };
+    if (usesViewport()) {
       const frame = wrapper.querySelector("iframe");
-      frame?.addEventListener("load", mountReady, { signal: lifecycle.signal });
-      if (stage) mountReady();
+      if (frame && frameLoad) frame.addEventListener("load", frameLoad, { signal: lifecycle.signal });
+      if (stage) frameLoad();
     } else {
       storyHandle = mountStory();
       wrapper.dataset.storyReady = "true";

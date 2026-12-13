@@ -60,6 +60,8 @@ export interface StartStoryViewerOptions {
   formatLink?(href: string): string;
   /** Renders a non-story route into the canvas region. */
   renderRoute?: RenderUnit;
+  /** Resets transient canvas sizing when a new story route is selected. */
+  prepareStory?(story: StoryModule, layout: LayoutController): void;
   /** Adds consumer-owned styles and document setup before a fixed-pane story mounts. */
   prepareViewport?(document: Document): void;
 }
@@ -84,7 +86,7 @@ function buildShell(root: HTMLElement): StoryViewerParts {
   canvas.dataset.storyViewerCanvas = "";
   const details = document.createElement("aside");
   details.dataset.storyViewerDetails = "";
-  shell.append(catalog, canvas, details);
+  shell.append(catalog, details, canvas);
   root.append(shell);
   return { catalog, canvas, details, shell };
 }
@@ -195,6 +197,7 @@ export function startStoryViewer(options: StartStoryViewerOptions): StoryViewerH
     const story =
       route.kind === "story" ? storyForId(options.index, route.storyId) : undefined;
     if (story) {
+      options.prepareStory?.(story, layout);
       renderUnit("route", undefined, context, sequence);
       replaceStory(story, route);
     } else {
