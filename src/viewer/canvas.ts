@@ -75,7 +75,7 @@ function mountViewportStage(wrapper: HTMLElement, width: number, height: number 
   frame.dataset.storyViewport = "";
   frame.setAttribute("width", String(width));
   frame.setAttribute("height", String(height ?? 0));
-  frame.style.width = "100%";
+  frame.style.width = `${width}px`;
   frame.style.height = height === undefined ? "100%" : `${height}px`;
   frame.setAttribute("title", "Story viewport");
   frame.setAttribute("scrolling", "no");
@@ -157,6 +157,7 @@ export function mountStoryCanvas(
         current.canvasWidth,
         current.heightFixed ? current.canvasHeight : undefined,
       );
+      if (!fixedPane && !current.widthFixed) viewport.setSize(undefined, current.heightFixed ? current.canvasHeight : undefined);
       setSize = viewport.setSize;
       removeStage = viewport.remove;
       lifecycle.own(viewport.remove);
