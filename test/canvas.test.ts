@@ -286,10 +286,12 @@ describe("fixed-pane viewport", () => {
       return { update: () => { updates += 1; }, dispose: () => { disposes += 1; } };
     }), { storyId: "v" }, layout(), (doc) => { prepared = doc; });
     expect(mounts).toBe(0);
+    expect(container.querySelector("[data-story-ready]")).toBeNull();
     mounted.handle?.update({ storyId: "v", variant: "next" });
     expect(updates).toBe(0);
     container.querySelector("iframe")?.dispatchEvent(new Event("load"));
     expect(mounts).toBe(1);
+    expect(container.querySelector("[data-story-ready]")?.dataset.storyReady).toBe("true");
     expect(updates).toBe(0);
     mounted.handle?.update({ storyId: "v", variant: "next" });
     expect(updates).toBe(1);

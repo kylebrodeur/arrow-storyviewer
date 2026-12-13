@@ -175,6 +175,7 @@ export function mountStoryCanvas(
         if (disposed || storyHandle || !stage) return;
         if (stage.ownerDocument !== document) prepareViewport?.(stage.ownerDocument);
         storyHandle = mountArrowStory({ root: stage, story, context: latestContext });
+        wrapper.dataset.storyReady = "true";
       };
       // The frame owns the document; the lifecycle owns the late-mount guard.
       const frame = wrapper.querySelector("iframe");
@@ -182,6 +183,7 @@ export function mountStoryCanvas(
       if (stage) mountReady();
     } else {
       storyHandle = mountStory();
+      wrapper.dataset.storyReady = "true";
     }
     return {
       handle: {
