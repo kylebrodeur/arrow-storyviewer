@@ -77,6 +77,7 @@ function mountFixedPaneStage(wrapper: HTMLElement, width: number): {
   frame.setAttribute("height", "100%");
   frame.setAttribute("title", "Story viewport");
   frame.setAttribute("scrolling", "no");
+  frame.setAttribute("srcdoc", "<!doctype html><html><head><base href=\"/\"></head><body><div data-story-stage class=\"sv-story-stage\"></div></body></html>");
   wrapper.append(frame);
 
   const setWidth = (nextWidth: number): void => {
@@ -84,14 +85,11 @@ function mountFixedPaneStage(wrapper: HTMLElement, width: number): {
   };
 
   const doc = frame.contentDocument;
-  if (!doc?.body) throw new Error("StoryViewer could not create a same-origin story viewport");
-  const stage = doc.createElement("div");
-  stage.dataset.storyStage = "";
-  stage.className = "sv-story-stage";
+  const stage = doc?.querySelector<HTMLElement>("[data-story-stage]");
+  if (!doc?.body || !stage) throw new Error("StoryViewer could not create a same-origin story viewport");
   const base = doc.createElement("base");
   base.setAttribute("href", document.baseURI);
-  doc.head.append(base);
-  doc.body.append(stage);
+  doc.head.replaceChildren(base);
   return { stage, setWidth, remove: () => frame.remove() };
 }
 

@@ -258,6 +258,10 @@ describe("fixed-pane viewport", () => {
       },
     );
     expect(prepared).toBe(container.querySelector("iframe")?.contentDocument);
+    const stage = prepared?.querySelector("[data-story-stage]");
+    container.querySelector("iframe")?.dispatchEvent(new Event("load"));
+    expect(container.querySelector("iframe")?.contentDocument).toBe(prepared);
+    expect(prepared?.querySelector("[data-story-stage]")).toBe(stage);
   });
 
   it("keeps the viewport width attribute in step with the layout canvasWidth", () => {
