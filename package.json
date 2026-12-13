@@ -1,6 +1,6 @@
 {
   "name": "arrow-storyviewer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": false,
   "type": "module",
   "description": "The generic Arrow StoryViewer: story discovery, canonical routes, responsive canvas, consumer chrome slots, and lifecycle.",
@@ -16,7 +16,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./viewer": "./src/viewer/index.ts",
-    "./shell": "./src/shell/index.ts"
+    "./shell": "./src/shell/index.ts",
+    "./story-viewer.css": "./src/story-viewer.css"
   },
   "files": [
     "LICENSE",

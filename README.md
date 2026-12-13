@@ -24,7 +24,9 @@ npm install arrow-storyviewer
 | `createChromeLifecycle`, `bindHorizontalResize` | Chrome lifecycle and drag resizing with cleanup bound to it. |
 | `createLayoutController`, `WIDTH_PRESETS`, `fallbackStorage` | Shared canvas width state with per-viewer persistence. |
 
-`src/story-viewer.css` is the package stylesheet. Every class is prefixed `sv-`, so it does not collide with host styles and carries no consumer's visual language.
+`src/story-viewer.css` is the package stylesheet, exported as `arrow-storyviewer/story-viewer.css`. Every class is prefixed `sv-`, so it does not collide with host styles and carries no consumer's visual language.
+
+A fixed-pane story mounts into a same-origin `iframe.sv-viewport`. The width control updates the iframe's width attribute, giving the story its own real viewport for media queries and viewport units. The story's Arrow mount/update/dispose handle remains intact; component and fill presentations stay on the host document. The iframe is removed when its story or the canvas mechanics are disposed.
 
 The story contract (`StoryModule`, `StoryContext`, `StoryHandle`, `StoryDescriptor`) is declared once in `arrow-components` and re-exported here. There is no second story shape.
 

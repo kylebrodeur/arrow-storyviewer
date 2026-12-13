@@ -49,11 +49,60 @@ function renderDiagnostic(stage: HTMLElement, error: unknown): void {
 }
 
 /**
+ * The fixed-pane viewport.
+ *
+ * `vw`, `vh` and every `@media` query resolve against the browsing
+ * context's viewport, not against a sized div. A fixed-pane story is
+ * reviewed at a chosen width, so the pane is a same-origin iframe: its
+ * width is a real viewport and the story's own responsive rules evaluate
+ * at that width instead of the outer browser window's.
+ *
+ * The frame document is written and mounted synchronously. In real
+ * Chrome an appended `about:blank` frame exposes its `contentDocument`
+ * synchronously (same origin) and keeps that document identity, so the
+ * stage can be mounted before any load event; no second story runtime
+ * and no network URL are involved. Environments without a same-origin
+ * document cannot provide a truthful viewport, so mounting fails explicitly
+ * rather than pretending an outer-document div is one.
+ */
+function mountFixedPaneStage(wrapper: HTMLElement, width: number): {
+  stage: HTMLElement;
+  setWidth(width: number): void;
+  remove(): void;
+} {
+  const frame = document.createElement("iframe");
+  frame.className = "sv-viewport";
+  frame.dataset.storyViewport = "";
+  frame.setAttribute("width", String(width));
+  frame.setAttribute("height", "100%");
+  frame.setAttribute("title", "Story viewport");
+  frame.setAttribute("scrolling", "no");
+  wrapper.append(frame);
+
+  const setWidth = (nextWidth: number): void => {
+    frame.setAttribute("width", String(nextWidth));
+  };
+
+  const doc = frame.contentDocument;
+  if (!doc?.body) throw new Error("StoryViewer could not create a same-origin story viewport");
+  const stage = doc.createElement("div");
+  stage.dataset.storyStage = "";
+  stage.className = "sv-story-stage";
+  const base = doc.createElement("base");
+  base.setAttribute("href", document.baseURI);
+  doc.head.append(base);
+  doc.body.append(stage);
+  return { stage, setWidth, remove: () => frame.remove() };
+}
+
+/**
  * Mount a story onto a fresh canvas.
  *
  * The container is emptied first, so a previous story never shares the
  * stage. The returned mount splits ownership: `handle` is the story,
- * `disposeMechanics` is the chrome around it.
+ * `disposeMechanics` is the chrome around it. Disposing the handle
+ * disposes the story exactly once and removes the fixed-pane viewport
+ * the story lived in.
  */
 export function mountStoryCanvas(
   container: HTMLElement,
@@ -71,37 +120,66 @@ export function mountStoryCanvas(
     wrapper.style.width = `${layout.snapshot().canvasWidth}px`;
   }
 
-  const stage = document.createElement("div");
-  stage.dataset.storyStage = "";
-  stage.className = "sv-story-stage";
-  wrapper.append(stage);
-
   const lifecycle = createChromeLifecycle();
-  if (presentation === "fixed-pane") {
-    lifecycle.own(layout.subscribe(({ canvasWidth }) => {
-      wrapper.style.width = `${canvasWidth}px`;
-    }));
-    const resize = document.createElement("div");
-    resize.dataset.storyViewerResize = "canvas";
-    resize.className = "sv-resize-handle sv-canvas-resize-handle";
-    resize.setAttribute("aria-hidden", "true");
-    bindHorizontalResize({
-      lifecycle,
-      handle: resize,
-      currentWidth: () => layout.snapshot().canvasWidth,
-      setWidth: (width) => layout.setCanvasWidth(width),
-    });
-    wrapper.append(resize);
-  }
-  container.append(wrapper);
-
   try {
+    let stage: HTMLElement;
+    let setWidth: ((width: number) => void) | undefined;
+    let removeStage: (() => void) | undefined;
+    if (presentation === "fixed-pane") {
+      container.append(wrapper);
+      const viewport = mountFixedPaneStage(wrapper, layout.snapshot().canvasWidth);
+      stage = viewport.stage;
+      setWidth = viewport.setWidth;
+      removeStage = viewport.remove;
+      lifecycle.own(viewport.remove);
+    } else {
+      stage = document.createElement("div");
+      stage.dataset.storyStage = "";
+      stage.className = "sv-story-stage";
+      wrapper.append(stage);
+    }
+
+    if (presentation === "fixed-pane") {
+      lifecycle.own(layout.subscribe(({ canvasWidth }) => {
+        wrapper.style.width = `${canvasWidth}px`;
+        setWidth?.(canvasWidth);
+      }));
+      const resize = document.createElement("div");
+      resize.dataset.storyViewerResize = "canvas";
+      resize.className = "sv-resize-handle sv-canvas-resize-handle";
+      resize.setAttribute("aria-hidden", "true");
+      bindHorizontalResize({
+        lifecycle,
+        handle: resize,
+        currentWidth: () => layout.snapshot().canvasWidth,
+        setWidth: (width) => layout.setCanvasWidth(width),
+      });
+      wrapper.append(resize);
+    }
+    if (presentation !== "fixed-pane") container.append(wrapper);
+
+    const handle = mountArrowStory({ root: stage, story, context });
+    let disposed = false;
     return {
-      handle: mountArrowStory({ root: stage, story, context }),
+      handle: {
+        update(next: StoryContext): void {
+          handle.update(next);
+        },
+        dispose(): void {
+          if (disposed) return;
+          disposed = true;
+          handle.dispose();
+          removeStage?.();
+        },
+      },
       disposeMechanics: () => lifecycle.dispose(),
     };
   } catch (error) {
-    renderDiagnostic(stage, error);
+    const diagnostic = document.createElement("div");
+    diagnostic.className = "sv-story-stage";
+    wrapper.append(diagnostic);
+    if (!wrapper.isConnected) container.append(wrapper);
+    renderDiagnostic(diagnostic, error);
     return { disposeMechanics: () => lifecycle.dispose() };
   }
 }

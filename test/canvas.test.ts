@@ -60,6 +60,7 @@ describe("mountStoryCanvas", () => {
       ["fill", "fill"],
     ] as const) {
       const container = document.createElement("div");
+      document.body.append(container);
       container.append(document.createElement("i"));
       const descriptor: StoryDescriptor =
         presentation === "fill"
@@ -72,7 +73,12 @@ describe("mountStoryCanvas", () => {
       expect(container.querySelector("i")).toBeNull();
       const wrapper = container.querySelector("section");
       expect(wrapper?.dataset.storyViewerPresentation).toBe(expected);
-      expect(wrapper?.querySelector("div[data-story-stage]")).not.toBeNull();
+      const stageHost =
+        presentation === "fixed-pane"
+          ? wrapper?.querySelector<HTMLIFrameElement>("iframe.sv-viewport")
+              ?.contentDocument
+          : wrapper;
+      expect(stageHost?.querySelector("div[data-story-stage]")).not.toBeNull();
     }
   });
 
@@ -100,8 +106,38 @@ describe("mountStoryCanvas", () => {
     expect(plain.querySelector('[data-story-viewer-resize="canvas"]')).toBeNull();
   });
 
+  it("mounts fixed-pane stories in a same-origin viewport with live width and disposal", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    let updates = 0;
+    let disposed = 0;
+    const controller = layout(480);
+    const mounted = mountStoryCanvas(container, story({ id: "v", title: "V", kind: "view" }, (root): StoryHandle => {
+      expect(root.ownerDocument).toBe(container.querySelector("iframe")?.contentDocument);
+      return { update: () => { updates += 1; }, dispose: () => { disposed += 1; } };
+    }), {}, controller);
+    const frame = container.querySelector<HTMLIFrameElement>("iframe.sv-viewport");
+    expect(frame).not.toBeNull();
+    expect(frame?.getAttribute("width")).toBe("480");
+    expect(frame?.contentDocument?.querySelector("[data-story-stage]")).not.toBeNull();
+    expect(container.querySelector("[data-story-stage]")).toBeNull();
+    mounted.handle?.update({});
+    expect(updates).toBe(1);
+    controller.setCanvasWidth(640);
+    expect(frame?.getAttribute("width")).toBe("640");
+    mounted.handle?.dispose();
+    mounted.handle?.dispose();
+    mounted.handle?.update({});
+    expect(disposed).toBe(1);
+    expect(updates).toBe(1);
+    expect(container.querySelector("iframe")).toBeNull();
+    mounted.disposeMechanics();
+    controller.dispose();
+  });
+
   it("follows shared layout changes and unsubscribes with the canvas mechanics", () => {
     const container = document.createElement("div");
+    document.body.append(container);
     const controller = layout(480);
     const mounted = mountStoryCanvas(
       container,
@@ -109,14 +145,15 @@ describe("mountStoryCanvas", () => {
       {},
       controller,
     );
-    const wrapper = container.querySelector("section");
+    const frame = container.querySelector("iframe.sv-viewport");
+    expect(frame?.getAttribute("width")).toBe("480");
 
     controller.setCanvasWidth(640);
-    expect(wrapper?.style.width).toBe("640px");
+    expect(frame?.getAttribute("width")).toBe("640");
 
     mounted.disposeMechanics();
     controller.setCanvasWidth(800);
-    expect(wrapper?.style.width).toBe("640px");
+    expect(frame?.getAttribute("width")).toBe("640");
     controller.dispose();
   });
 
@@ -173,5 +210,126 @@ describe("mountStoryCanvas", () => {
       new MouseEvent("mousedown", { bubbles: true, cancelable: true, clientX: 100 }),
     );
     expect(document.body.style.userSelect).toBe("");
+  });
+});
+
+describe("fixed-pane viewport", () => {
+  it("mounts a same-origin iframe.sv-viewport whose document holds the stage", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    let mountRoot: Element | undefined;
+    mountStoryCanvas(
+      container,
+      story({ id: "v", title: "V", kind: "view" }, (root) => {
+        mountRoot = root;
+        return { update: () => undefined, dispose: () => undefined };
+      }),
+      {},
+      layout(480),
+    );
+
+    const frame = container.querySelector<HTMLIFrameElement>("iframe.sv-viewport");
+    expect(frame).not.toBeNull();
+    const doc = frame?.contentDocument ?? null;
+    expect(doc).not.toBeNull();
+    expect(mountRoot).toBeTruthy();
+    expect(mountRoot?.ownerDocument).toBe(doc);
+    expect(doc?.querySelector("div[data-story-stage]")).toBe(mountRoot);
+  });
+
+  it("keeps the viewport width attribute in step with the layout canvasWidth", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const controller = layout(480);
+    const mounted = mountStoryCanvas(
+      container,
+      story({ id: "v", title: "V", kind: "view" }),
+      {},
+      controller,
+    );
+    const frame = container.querySelector<HTMLIFrameElement>("iframe.sv-viewport");
+
+    expect(frame?.getAttribute("width")).toBe("480");
+    controller.setCanvasWidth(640);
+    expect(frame?.getAttribute("width")).toBe("640");
+
+    mounted.disposeMechanics();
+    controller.setCanvasWidth(800);
+    expect(frame?.getAttribute("width")).toBe("640");
+    controller.dispose();
+  });
+
+  it("delivers story updates to the mounted story and ignores them after disposal", () => {
+    const seen: Array<StoryContext | undefined> = [];
+    let updates = 0;
+    const container = document.createElement("div");
+    document.body.append(container);
+    const mounted = mountStoryCanvas(
+      container,
+      story({ id: "v", title: "V", kind: "view" }, (): StoryHandle => ({
+        update: (next: StoryContext) => {
+          updates += 1;
+          seen.push(next);
+        },
+        dispose: () => undefined,
+      })),
+      { storyId: "v" },
+      layout(),
+    );
+
+    mounted.handle?.update({ storyId: "v", variant: "two" });
+    expect(updates).toBe(1);
+    expect(seen.at(-1)?.variant).toBe("two");
+
+    mounted.handle?.dispose();
+    mounted.handle?.update({ storyId: "v", variant: "three" });
+    expect(updates).toBe(1);
+  });
+
+  it("disposes the story once and removes the viewport on story disposal", () => {
+    let disposed = 0;
+    const container = document.createElement("div");
+    document.body.append(container);
+    const mounted = mountStoryCanvas(
+      container,
+      story({ id: "v", title: "V", kind: "view" }, (): StoryHandle => ({
+        update: () => undefined,
+        dispose: () => {
+          disposed += 1;
+        },
+      })),
+      {},
+      layout(),
+    );
+    const frame = container.querySelector<HTMLIFrameElement>("iframe.sv-viewport");
+    expect(frame).not.toBeNull();
+
+    mounted.handle?.dispose();
+    mounted.handle?.dispose();
+    expect(disposed).toBe(1);
+    expect(container.querySelector("iframe.sv-viewport")).toBeNull();
+  });
+
+  it("keeps component and fill presentations on the plain host document", () => {
+    for (const descriptor of [
+      { id: "c", title: "C", kind: "component" },
+      { id: "f", title: "F", kind: "view", presentation: "fill" },
+    ] as StoryDescriptor[]) {
+      const container = document.createElement("div");
+      document.body.append(container);
+      let mountRoot: Element | undefined;
+      mountStoryCanvas(
+        container,
+        story(descriptor, (root) => {
+          mountRoot = root;
+          return { update: () => undefined, dispose: () => undefined };
+        }),
+        {},
+        layout(),
+      );
+
+      expect(container.querySelector("iframe")).toBeNull();
+      expect(mountRoot?.ownerDocument).toBe(document);
+    }
   });
 });
