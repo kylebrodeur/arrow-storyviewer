@@ -5,9 +5,40 @@
  * a host project's own styles, and nothing here carries a consumer's
  * visual language: a project restyles by overriding these rules or by
  * shipping its own stylesheet alongside.
+ *
+ * The stock `--sv-` tokens below are neutral defaults only. Usage sites
+ * read them as `var(--sv-name, fallback)` with the same neutral value as
+ * the fallback, so the stylesheet depends on no consumer's token names.
  */
 
+/*
+ * The neutral stock tokens.
+ *
+ * They are defined on the presentation wrapper so every viewer surface
+ * inside it reads one shared set. The wrapper itself sets no background,
+ * color or font, so a story's production preview never picks up the
+ * viewer's visual language.
+ *
+ * A consumer overrides a token by redefining the `--sv-` property in its
+ * own stylesheet: on `.sv-presentation` for every viewer surface, or on a
+ * nested scope for one of them. The override is explicit and lives in the
+ * consumer's stylesheet; there is no theme API in JavaScript.
+ */
 .sv-presentation {
+  --sv-page: #ffffff;
+  --sv-surface: #f5f5f5;
+  --sv-surface-raised: #ebebeb;
+  --sv-border: #d9d9d9;
+  --sv-border-strong: #bfbfbf;
+  --sv-text: #1a1a1a;
+  --sv-text-muted: #6b7280;
+  --sv-text-faint: #9ca3af;
+  --sv-accent: #3b82f6;
+  --sv-success: #16a34a;
+  --sv-warning: #d97706;
+  --sv-danger: #dc2626;
+  --sv-font-mono: ui-monospace, monospace;
+
   position: relative;
   display: flex;
   min-height: 0;
@@ -49,6 +80,7 @@
   width: 6px;
   cursor: ew-resize;
   touch-action: none;
+  background: var(--sv-surface, #f5f5f5);
 }
 
 .sv-canvas-resize-handle {
@@ -56,12 +88,14 @@
   top: 0;
   right: 0;
   bottom: 0;
+  background: var(--sv-border-strong, #bfbfbf);
 }
 
 .sv-canvas-diagnostic {
   margin: 24px;
   padding: 16px;
-  border: 1px solid currentColor;
+  color: var(--sv-text, #1a1a1a);
+  border: 1px solid var(--sv-border, #d9d9d9);
   border-radius: 4px;
   font-size: 14px;
 }

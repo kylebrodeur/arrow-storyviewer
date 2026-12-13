@@ -34,6 +34,14 @@ The story contract (`StoryModule`, `StoryContext`, `StoryHandle`, `StoryDescript
 
 A consumer supplies its own catalog, details, and reference render slots. `formatLink` maps canonical story URLs into the host document, and `routes` resolves them back. The package owns story replacement and lifecycle, not the consumer's product content or visual identity.
 
+## The neutral stock tokens
+
+The stylesheet defines a shared stock token layer on `.sv-presentation`: `--sv-page`, `--sv-surface`, `--sv-surface-raised`, `--sv-border`, `--sv-border-strong`, `--sv-text`, `--sv-text-muted`, `--sv-text-faint`, `--sv-accent`, `--sv-success`, `--sv-warning`, `--sv-danger`, and `--sv-font-mono`. The defaults are neutral, and every usage reads them as `var(--sv-name, fallback)` with the same neutral value as the fallback, so the stylesheet depends on no consumer's token names and carries no consumer palette.
+
+A consumer overrides these by redefining the `--sv-` properties in its own stylesheet: on `.sv-presentation` for every viewer surface, or on a nested scope for one of them. The override is explicit and lives in the consumer's stylesheet. There is no theme API in JavaScript.
+
+The presentation wrapper itself sets no background, color, or font. A story's production preview never inherits the package's styles: the fixed-pane story runs in its own frame document, and viewer chrome is not injected into it.
+
 ## Why discovery isolates failures
 
 A story that cannot load or does not satisfy the story contract becomes a diagnostic, and valid stories survive. A story that throws in the canvas becomes an inline diagnostic rather than taking down the catalog.
