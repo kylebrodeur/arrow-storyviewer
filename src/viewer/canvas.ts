@@ -167,6 +167,8 @@ export function mountStoryCanvas(
         stage = readyStage;
       };
       viewportMounted = true;
+      const frame = wrapper.querySelector("iframe");
+      if (frame && frameLoad) frame.addEventListener("load", frameLoad, { signal: lifecycle.signal });
     };
     if (usesViewport()) {
       container.append(wrapper);
@@ -231,6 +233,7 @@ export function mountStoryCanvas(
     frameLoad = () => {
       mountReady?.();
       if (disposed || storyHandle || !stage) return;
+      if (stage.ownerDocument !== document && !stage.isConnected) return;
       storyHandle = mountStory();
       wrapper.dataset.storyReady = "true";
     };
