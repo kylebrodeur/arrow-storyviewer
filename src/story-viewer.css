@@ -35,6 +35,15 @@
   overflow: auto;
 }
 
+.sv-viewport {
+  display: block;
+  flex: none;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+}
+
 .sv-resize-handle {
   flex: none;
   width: 6px;
