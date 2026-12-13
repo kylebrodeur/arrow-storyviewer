@@ -66,7 +66,7 @@ function renderDiagnostic(stage: HTMLElement, error: unknown): void {
  * rather than pretending an outer-document div is one.
  */
 function mountFixedPaneStage(wrapper: HTMLElement, width: number): {
-  stage: HTMLElement;
+  frame: HTMLIFrameElement;
   setWidth(width: number): void;
   remove(): void;
 } {
@@ -79,18 +79,11 @@ function mountFixedPaneStage(wrapper: HTMLElement, width: number): {
   frame.setAttribute("scrolling", "no");
   frame.setAttribute("srcdoc", "<!doctype html><html><head><base href=\"/\"></head><body><div data-story-stage class=\"sv-story-stage\"></div></body></html>");
   wrapper.append(frame);
-
-  const setWidth = (nextWidth: number): void => {
-    frame.setAttribute("width", String(nextWidth));
+  return {
+    frame,
+    setWidth: (nextWidth) => frame.setAttribute("width", String(nextWidth)),
+    remove: () => frame.remove(),
   };
-
-  const doc = frame.contentDocument;
-  const stage = doc?.querySelector<HTMLElement>("[data-story-stage]");
-  if (!doc?.body || !stage) throw new Error("StoryViewer could not create a same-origin story viewport");
-  const base = doc.createElement("base");
-  base.setAttribute("href", document.baseURI);
-  doc.head.replaceChildren(base);
-  return { stage, setWidth, remove: () => frame.remove() };
 }
 
 /**
@@ -121,16 +114,25 @@ export function mountStoryCanvas(
 
   const lifecycle = createChromeLifecycle();
   try {
-    let stage: HTMLElement;
+    let stage: HTMLElement | undefined;
     let setWidth: ((width: number) => void) | undefined;
     let removeStage: (() => void) | undefined;
+    let mountReady: (() => void) | undefined;
     if (presentation === "fixed-pane") {
       container.append(wrapper);
       const viewport = mountFixedPaneStage(wrapper, layout.snapshot().canvasWidth);
-      stage = viewport.stage;
       setWidth = viewport.setWidth;
       removeStage = viewport.remove;
       lifecycle.own(viewport.remove);
+      mountReady = () => {
+        const doc = viewport.frame.contentDocument;
+        const readyStage = doc?.querySelector<HTMLElement>("[data-story-stage]");
+        if (!doc?.body || !readyStage) return;
+        const base = doc.createElement("base");
+        base.href = document.baseURI;
+        doc.head.replaceChildren(base);
+        stage = readyStage;
+      };
     } else {
       stage = document.createElement("div");
       stage.dataset.storyStage = "";
@@ -156,23 +158,49 @@ export function mountStoryCanvas(
       wrapper.append(resize);
     }
     if (presentation !== "fixed-pane") container.append(wrapper);
-    if (stage.ownerDocument !== document) prepareViewport?.(stage.ownerDocument);
 
-    const handle = mountArrowStory({ root: stage, story, context });
+    let storyHandle: StoryHandle | undefined;
     let disposed = false;
+    let latestContext = context;
+    const mountStory = (): StoryHandle => {
+      if (!stage) throw new Error("StoryViewer story stage is not ready");
+      if (stage.ownerDocument !== document) prepareViewport?.(stage.ownerDocument);
+      return mountArrowStory({ root: stage, story, context: latestContext });
+    };
+    if (presentation === "fixed-pane") {
+      const ready = mountReady;
+      if (!ready) throw new Error("StoryViewer viewport readiness is not wired");
+      mountReady = () => {
+        ready();
+        if (disposed || storyHandle || !stage) return;
+        if (stage.ownerDocument !== document) prepareViewport?.(stage.ownerDocument);
+        storyHandle = mountArrowStory({ root: stage, story, context: latestContext });
+      };
+      // The frame owns the document; the lifecycle owns the late-mount guard.
+      const frame = wrapper.querySelector("iframe");
+      frame?.addEventListener("load", mountReady, { signal: lifecycle.signal });
+      if (stage) mountReady();
+    } else {
+      storyHandle = mountStory();
+    }
     return {
       handle: {
         update(next: StoryContext): void {
-          handle.update(next);
+          latestContext = next;
+          if (!disposed) storyHandle?.update(next);
         },
         dispose(): void {
           if (disposed) return;
           disposed = true;
-          handle.dispose();
+          storyHandle?.dispose();
           removeStage?.();
         },
       },
-      disposeMechanics: () => lifecycle.dispose(),
+      disposeMechanics: () => {
+        disposed = true;
+        storyHandle?.dispose();
+        lifecycle.dispose();
+      },
     };
   } catch (error) {
     const diagnostic = document.createElement("div");

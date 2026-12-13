@@ -26,7 +26,7 @@ npm install arrow-storyviewer
 
 `src/story-viewer.css` is the package stylesheet, exported as `arrow-storyviewer/story-viewer.css`. Every class is prefixed `sv-`, so it does not collide with host styles and carries no consumer's visual language.
 
-A fixed-pane story mounts into a same-origin `iframe.sv-viewport` with a deterministic `srcdoc` document. The width control updates the iframe's width attribute, giving the story its own real viewport for media queries and viewport units. The story's Arrow mount/update/dispose handle remains intact; component and fill presentations stay on the host document. The iframe is removed when its story or the canvas mechanics are disposed. `prepareViewport(document)` lets the consumer add its story's own styles before mounting; viewer chrome is not injected.
+A fixed-pane story mounts into a same-origin `iframe.sv-viewport` with a deterministic `srcdoc` document. The story mounts after the iframe document is ready; updates are retained until then, and a load after disposal cannot remount it. The width control updates the iframe's width attribute, giving the story its own real viewport for media queries and viewport units. The story's Arrow mount/update/dispose handle remains intact; component and fill presentations stay on the host document. The iframe is removed when its story or the canvas mechanics are disposed. `prepareViewport(document)` lets the consumer add its story's own styles before mounting; viewer chrome is not injected.
 
 The story contract (`StoryModule`, `StoryContext`, `StoryHandle`, `StoryDescriptor`) is declared once in `arrow-components` and re-exported here. There is no second story shape.
 

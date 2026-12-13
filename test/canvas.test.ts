@@ -31,6 +31,10 @@ function layout(canvasWidth = 500) {
   return createLayoutController({ storageKey: "arrow-storyviewer:test", canvasWidth });
 }
 
+function loadViewport(container: HTMLElement): void {
+  container.querySelector("iframe")?.dispatchEvent(new Event("load"));
+}
+
 afterEach(() => {
   document.body.replaceChildren();
   document.body.style.userSelect = "";
@@ -69,6 +73,7 @@ describe("mountStoryCanvas", () => {
             ? { id: "s", title: "S", kind: "view" }
             : { id: "s", title: "S", kind: "component" };
       mountStoryCanvas(container, story(descriptor), {}, layout());
+      if (presentation === "fixed-pane") loadViewport(container);
 
       expect(container.querySelector("i")).toBeNull();
       const wrapper = container.querySelector("section");
@@ -116,6 +121,7 @@ describe("mountStoryCanvas", () => {
       expect(root.ownerDocument).toBe(container.querySelector("iframe")?.contentDocument);
       return { update: () => { updates += 1; }, dispose: () => { disposed += 1; } };
     }), {}, controller);
+    loadViewport(container);
     const frame = container.querySelector<HTMLIFrameElement>("iframe.sv-viewport");
     expect(frame).not.toBeNull();
     expect(frame?.getAttribute("width")).toBe("480");
@@ -189,6 +195,7 @@ describe("mountStoryCanvas", () => {
       {},
       layout(),
     );
+    loadViewport(container);
     const resize = container.querySelector<HTMLElement>(
       '[data-story-viewer-resize="canvas"]',
     );
@@ -227,6 +234,7 @@ describe("fixed-pane viewport", () => {
       {},
       layout(480),
     );
+    loadViewport(container);
 
     const frame = container.querySelector<HTMLIFrameElement>("iframe.sv-viewport");
     expect(frame).not.toBeNull();
@@ -257,11 +265,50 @@ describe("fixed-pane viewport", () => {
         doc.head.append(link);
       },
     );
+    loadViewport(container);
     expect(prepared).toBe(container.querySelector("iframe")?.contentDocument);
     const stage = prepared?.querySelector("[data-story-stage]");
     container.querySelector("iframe")?.dispatchEvent(new Event("load"));
     expect(container.querySelector("iframe")?.contentDocument).toBe(prepared);
     expect(prepared?.querySelector("[data-story-stage]")).toBe(stage);
+  });
+
+  it("waits for the srcdoc document before preparing and mounting a fixed-pane story", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    let mounts = 0;
+    let updates = 0;
+    let disposes = 0;
+    let prepared: Document | undefined;
+    const mounted = mountStoryCanvas(container, story({ id: "v", title: "V", kind: "view" }, (root): StoryHandle => {
+      mounts += 1;
+      expect(prepared).toBe(root.ownerDocument);
+      return { update: () => { updates += 1; }, dispose: () => { disposes += 1; } };
+    }), { storyId: "v" }, layout(), (doc) => { prepared = doc; });
+    expect(mounts).toBe(0);
+    mounted.handle?.update({ storyId: "v", variant: "next" });
+    expect(updates).toBe(0);
+    container.querySelector("iframe")?.dispatchEvent(new Event("load"));
+    expect(mounts).toBe(1);
+    expect(updates).toBe(0);
+    mounted.handle?.update({ storyId: "v", variant: "next" });
+    expect(updates).toBe(1);
+    mounted.handle?.dispose();
+    mounted.handle?.dispose();
+    expect(disposes).toBe(1);
+  });
+
+  it("does not mount a fixed-pane story after the canvas is disposed before load", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    let mounts = 0;
+    const mounted = mountStoryCanvas(container, story({ id: "v", title: "V", kind: "view" }, (): StoryHandle => {
+      mounts += 1;
+      return { update: () => undefined, dispose: () => undefined };
+    }), {}, layout());
+    mounted.disposeMechanics();
+    container.querySelector("iframe")?.dispatchEvent(new Event("load"));
+    expect(mounts).toBe(0);
   });
 
   it("keeps the viewport width attribute in step with the layout canvasWidth", () => {
@@ -303,6 +350,7 @@ describe("fixed-pane viewport", () => {
       { storyId: "v" },
       layout(),
     );
+    loadViewport(container);
 
     mounted.handle?.update({ storyId: "v", variant: "two" });
     expect(updates).toBe(1);
@@ -328,6 +376,7 @@ describe("fixed-pane viewport", () => {
       {},
       layout(),
     );
+    loadViewport(container);
     const frame = container.querySelector<HTMLIFrameElement>("iframe.sv-viewport");
     expect(frame).not.toBeNull();
 
