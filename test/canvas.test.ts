@@ -237,6 +237,29 @@ describe("fixed-pane viewport", () => {
     expect(doc?.querySelector("div[data-story-stage]")).toBe(mountRoot);
   });
 
+  it("lets the consumer prepare the iframe document before mounting", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    let prepared: Document | undefined;
+    mountStoryCanvas(
+      container,
+      story({ id: "v", title: "V", kind: "view" }, (root) => {
+        expect(prepared).toBe(root.ownerDocument);
+        expect(root.ownerDocument.querySelector("link[data-story-style]")).not.toBeNull();
+        return { update: () => undefined, dispose: () => undefined };
+      }),
+      {},
+      layout(480),
+      (doc) => {
+        prepared = doc;
+        const link = doc.createElement("link");
+        link.dataset.storyStyle = "";
+        doc.head.append(link);
+      },
+    );
+    expect(prepared).toBe(container.querySelector("iframe")?.contentDocument);
+  });
+
   it("keeps the viewport width attribute in step with the layout canvasWidth", () => {
     const container = document.createElement("div");
     document.body.append(container);

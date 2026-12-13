@@ -60,6 +60,8 @@ export interface StartStoryViewerOptions {
   formatLink?(href: string): string;
   /** Renders a non-story route into the canvas region. */
   renderRoute?: RenderUnit;
+  /** Adds consumer-owned styles and document setup before a fixed-pane story mounts. */
+  prepareViewport?(document: Document): void;
 }
 
 export interface StoryViewerHandle {
@@ -170,6 +172,7 @@ export function startStoryViewer(options: StartStoryViewerOptions): StoryViewerH
         fixture: storyRoute.fixture,
       },
       layout,
+      options.prepareViewport,
     );
     storyHandle = canvasMount.handle;
   };

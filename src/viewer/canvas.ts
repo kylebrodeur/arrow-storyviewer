@@ -109,6 +109,7 @@ export function mountStoryCanvas(
   story: StoryModule,
   context: StoryContext,
   layout: LayoutController,
+  prepareViewport?: (document: Document) => void,
 ): CanvasMount {
   container.replaceChildren();
   const presentation = presentationFor(story);
@@ -157,6 +158,7 @@ export function mountStoryCanvas(
       wrapper.append(resize);
     }
     if (presentation !== "fixed-pane") container.append(wrapper);
+    if (stage.ownerDocument !== document) prepareViewport?.(stage.ownerDocument);
 
     const handle = mountArrowStory({ root: stage, story, context });
     let disposed = false;
